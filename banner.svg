@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="KeyWeave — layout-aware text conversion for Wayland">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#101a1f"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#66FF99"/>
+      <stop offset="1" stop-color="#66DDCC"/>
+    </linearGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2a31"/>
+      <stop offset="1" stop-color="#141e24"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="320" rx="26" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="25" fill="none" stroke="#223038" stroke-width="2"/>
+
+  <!-- wordmark -->
+  <text x="72" y="158" font-family="Inter, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="86" font-weight="700" letter-spacing="-1" fill="url(#ink)">KeyWeave</text>
+  <text x="76" y="204" font-family="Inter, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="25" fill="#9fb0ba">Layout-aware text conversion for Wayland</text>
+
+  <!-- woven key motif -->
+  <g transform="translate(760 88)">
+    <g filter="url(#glow)">
+      <rect x="0" y="0" width="330" height="68" rx="14" fill="none" stroke="#66DDCC" stroke-opacity="0.35" stroke-width="2"/>
+    </g>
+    <g font-family="Inter, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="26" font-weight="600" text-anchor="middle">
+      <rect x="14" y="12" width="78" height="44" rx="10" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="53" y="41" fill="#66FF99">ALT</text>
+      <rect x="104" y="12" width="36" height="44" rx="9" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="122" y="41" fill="#d7e3e9">U</text>
+      <rect x="148" y="12" width="36" height="44" rx="9" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="166" y="41" fill="#d7e3e9">L</text>
+      <rect x="192" y="12" width="36" height="44" rx="9" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="210" y="41" fill="#d7e3e9">S</text>
+      <rect x="236" y="12" width="36" height="44" rx="9" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="254" y="41" fill="#d7e3e9">K</text>
+      <rect x="280" y="12" width="36" height="44" rx="9" fill="url(#key)" stroke="#2b3d46" stroke-width="2"/>
+      <text x="298" y="41" fill="#d7e3e9">D</text>
+    </g>
+    <text x="165" y="112" font-family="Inter, 'DejaVu Sans', 'Noto Sans', sans-serif" font-size="18" fill="#6f828c" text-anchor="middle">uppercase · lowercase · swapcase · layout · timestamp</text>
+  </g>
+</svg>

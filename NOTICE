@@ -1,0 +1,23 @@
+KeyWeave
+========
+
+KeyWeave is a derivative work based on WKLS — Wayland Keyboard Layout
+Switcher — by Oderline:
+
+    https://github.com/oderline/wkls
+
+Original copyright (c) 2026 Oderline, licensed under the MIT License.
+The original LICENSE file is kept unchanged in this repository.
+
+KeyWeave keeps the upstream conversion algorithms, CLI behaviour, clipboard
+handling and configuration model. Changes made for this derivative:
+
+  * the project, executable and notification titles are renamed to KeyWeave;
+  * optional environment-variable overrides were added for declarative
+    configuration (the upstream defaults remain the defaults);
+  * a Nix flake, a package and a Home Manager module were added;
+  * the README, banner and Nix integration are new.
+
+Modifications copyright (c) 2026 ART-Laus, licensed under the MIT License.
+
+This project is not affiliated with or endorsed by the WKLS author.
