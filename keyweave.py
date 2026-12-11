@@ -231,7 +231,10 @@ def main(args) -> None:
 
 def parse_args():
     """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(description="KeyWeave - Wayland keyboard layout switcher")
+    parser = argparse.ArgumentParser(
+        prog="keyweave",
+        description="KeyWeave - Wayland keyboard layout switcher",
+    )
     parser.add_argument("-v", "--version", action="version", version=f"keyweave {VERSION}")
 
     parser.add_argument(
