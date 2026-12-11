@@ -215,10 +215,9 @@ state.
 3. Copy mode (default): write the result to CLIPBOARD with `wl-copy`;
    case/layout conversions also update PRIMARY with `wl-copy -p`, while
    timestamps only update CLIPBOARD (matching upstream WKLS).
-4. Paste mode (`--paste` / `KEYWEAVE_PASTE=1`): wait a moment for the
-   shortcut modifier (Alt) to be released, save the current CLIPBOARD, write
-   the result there, send `Ctrl+V` with `wtype`, wait briefly, then restore the
-   saved CLIPBOARD.
+4. Paste mode (`--paste` / `KEYWEAVE_PASTE=1`): save the current CLIPBOARD,
+   write the result there, wait for the shortcut modifier (Alt) to be released,
+   send `Ctrl+V` with `wtype`, wait briefly, then restore the saved CLIPBOARD.
 5. Show a short notification with the preview.
 
 ## Development

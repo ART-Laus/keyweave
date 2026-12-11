@@ -181,18 +181,18 @@ def paste_into_focused(data: str) -> None:
     through wtype's virtual keyboard. Afterwards the old clipboard content is
     restored, so the converted text does not stay in the clipboard.
 
-    The initial pause lets the user release Alt; a paste sent while Alt is
-    still held arrives as Alt+Ctrl+V and is ignored by most applications.
+    A paste sent while Alt is still held arrives as Alt+Ctrl+V and is ignored
+    by most applications, so a settle window gives the user time to release
+    it before Ctrl+V is synthesized.
     """
     if shutil.which("wtype") is None:
         raise RuntimeError("wtype is required for auto-paste but was not found in PATH")
 
-    if PASTE_SETTLE_MS:
-        time.sleep(PASTE_SETTLE_MS / 1000)
-
     previous = _read_clipboard()
     try:
         run(["wl-copy"], input=str(data).encode("utf-8"), check=True)
+        if PASTE_SETTLE_MS:
+            time.sleep(PASTE_SETTLE_MS / 1000)
         run(["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"], check=False)
         # Give the client time to fetch the clipboard before restoring it.
         time.sleep(PASTE_DELAY_MS / 1000)
