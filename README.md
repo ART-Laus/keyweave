@@ -29,8 +29,9 @@ Wayland and works with any compositor that can run a command on a keybinding
 - `UPPERCASE`, `lowercase` and `swapcase` transformations.
 - Timestamps with an optional `strftime` format.
 - Desktop notifications with a short preview of the result.
-- Reads the Wayland **PRIMARY** selection and writes both **CLIPBOARD** and
-  **PRIMARY**, exactly like the upstream tool.
+- Reads the Wayland **PRIMARY** selection and, for case/layout conversions,
+  writes both **CLIPBOARD** and **PRIMARY**, exactly like the upstream tool.
+  Timestamps go to **CLIPBOARD** only (also upstream behaviour).
 - Declarative Nix flake, package and Home Manager module (optional).
 - Zero background services: every shortcut runs one short-lived process.
 
@@ -78,7 +79,7 @@ management:
 | `Alt + L` | `keyweave --lowercase` | Convert selection to lowercase |
 | `Alt + S` | `keyweave --swapcase` | Swap the case of every letter |
 | `Alt + K` | `keyweave` | Switch the selection between layouts |
-| `Alt + D` | `keyweave --timestamp` | Insert a timestamp |
+| `Alt + D` | `keyweave --timestamp` | Copy a timestamp to the clipboard |
 
 The Home Manager module installs these five bindings when Hyprland integration
 is enabled. Bindings use evdev keycodes (`code:30`, `code:46`, …), so they refer
@@ -191,8 +192,9 @@ state.
 
 1. Read the current PRIMARY selection with `wl-paste -p -n`.
 2. Apply the requested transformation (layout switch, case or timestamp).
-3. Write the result to CLIPBOARD with `wl-copy` and to PRIMARY with
-   `wl-copy -p`.
+3. Write the result to CLIPBOARD with `wl-copy`; case/layout conversions also
+   update PRIMARY with `wl-copy -p`, while timestamps only update CLIPBOARD
+   (matching upstream WKLS).
 4. Show a short notification with the preview.
 
 ## Development
