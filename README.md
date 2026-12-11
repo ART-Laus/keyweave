@@ -146,6 +146,7 @@ override; when a variable is unset, the upstream default is used unchanged.
 | `KEYWEAVE_LAYOUTS` | EN / UA / RU | JSON array of layout strings, all of equal length |
 | `KEYWEAVE_TRANSITIONS` | `{"0":1,"1":0,"2":1}` | JSON object mapping a layout index to its target index |
 | `KEYWEAVE_PASTE` | `0` | Auto-paste the result and restore the previous clipboard |
+| `KEYWEAVE_PASTE_SETTLE_MS` | `250` | Wait for the shortcut modifier to be released before pasting |
 | `KEYWEAVE_PASTE_DELAY_MS` | `400` | Wait before restoring the clipboard |
 
 ### Layouts and transitions
@@ -193,6 +194,7 @@ Module options:
 | `programs.keyweave.enable` | `false` | Install the CLI and (optionally) the bindings |
 | `programs.keyweave.package` | flake package | Package to install |
 | `programs.keyweave.paste` | `false` | Auto-paste and restore the previous clipboard |
+| `programs.keyweave.pasteSettleMs` | `null` (`250`) | Modifier-release delay before pasting |
 | `programs.keyweave.pasteDelayMs` | `null` (`400`) | Clipboard restore delay in milliseconds |
 | `programs.keyweave.settings.showNotify` | `null` (upstream `true`) | Override `SHOW_NOTIFY` |
 | `programs.keyweave.settings.timestampFormat` | `null` (upstream format) | Override `TIMESTAMP_FORMAT` |
@@ -213,9 +215,10 @@ state.
 3. Copy mode (default): write the result to CLIPBOARD with `wl-copy`;
    case/layout conversions also update PRIMARY with `wl-copy -p`, while
    timestamps only update CLIPBOARD (matching upstream WKLS).
-4. Paste mode (`--paste` / `KEYWEAVE_PASTE=1`): save the current CLIPBOARD,
-   write the result there, send `Ctrl+V` with `wtype`, wait briefly, then
-   restore the saved CLIPBOARD.
+4. Paste mode (`--paste` / `KEYWEAVE_PASTE=1`): wait a moment for the
+   shortcut modifier (Alt) to be released, save the current CLIPBOARD, write
+   the result there, send `Ctrl+V` with `wtype`, wait briefly, then restore the
+   saved CLIPBOARD.
 5. Show a short notification with the preview.
 
 ## Development
@@ -238,6 +241,10 @@ No third-party Python packages are required.
 - **Auto-paste uses `Ctrl+V`.** Applications that use a different paste
   shortcut (many terminal emulators use `Ctrl+Shift+V`) may not insert the
   text; they still receive the copied result.
+- **Release the shortcut key.** If Alt is still held when the paste is
+  synthesized, the application sees `Alt+Ctrl+V` and may ignore it. KeyWeave
+  waits `KEYWEAVE_PASTE_SETTLE_MS` (250 ms by default); increase it if you hold
+  the shortcut for longer.
 - **Clipboard restoration is text-only.** The previous CLIPBOARD is saved as
   text. If it held a non-text payload (for example an image), it is cleared
   instead of restored.

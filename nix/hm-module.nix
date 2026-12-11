@@ -22,6 +22,8 @@ let
     (lib.optionalString (settings.transitions != null)
       "export KEYWEAVE_TRANSITIONS=${lib.escapeShellArg (builtins.toJSON settings.transitions)}")
     (lib.optionalString cfg.paste "export KEYWEAVE_PASTE=1")
+    (lib.optionalString (cfg.pasteSettleMs != null)
+      "export KEYWEAVE_PASTE_SETTLE_MS=${toString cfg.pasteSettleMs}")
     (lib.optionalString (cfg.pasteDelayMs != null)
       "export KEYWEAVE_PASTE_DELAY_MS=${toString cfg.pasteDelayMs}")
   ];
@@ -53,6 +55,16 @@ in
         clipboard instead of leaving the converted text on the clipboard.
         Requires a compositor with the virtual-keyboard protocol (Hyprland,
         Sway, …) and the `wtype` tool, which the package provides.
+      '';
+    };
+
+    pasteSettleMs = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = null;
+      description = ''
+        How long to wait (in milliseconds) before synthesizing Ctrl+V, so the
+        shortcut modifier (Alt) can be released. null keeps the default
+        (250 ms). Increase it if you tend to hold the shortcut for longer.
       '';
     };
 

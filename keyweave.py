@@ -81,6 +81,11 @@ SHOW_NOTIFY = _env_bool("KEYWEAVE_SHOW_NOTIFY", True)
 # restored afterwards. When disabled, the upstream WKLS behaviour is used.
 PASTE = _env_bool("KEYWEAVE_PASTE", False)
 
+# The shortcut itself is pressed with Alt. Give the user time to release the
+# modifier before Ctrl+V is synthesized; otherwise the application sees
+# Alt+Ctrl+V and usually ignores the paste.
+PASTE_SETTLE_MS = _env_int("KEYWEAVE_PASTE_SETTLE_MS", 250)
+
 # Time given to the focused application to fetch the clipboard before the
 # previous clipboard content is restored.
 PASTE_DELAY_MS = _env_int("KEYWEAVE_PASTE_DELAY_MS", 400)
@@ -175,15 +180,19 @@ def paste_into_focused(data: str) -> None:
     the exact characters, including newlines and punctuation. Ctrl+V is sent
     through wtype's virtual keyboard. Afterwards the old clipboard content is
     restored, so the converted text does not stay in the clipboard.
+
+    The initial pause lets the user release Alt; a paste sent while Alt is
+    still held arrives as Alt+Ctrl+V and is ignored by most applications.
     """
     if shutil.which("wtype") is None:
         raise RuntimeError("wtype is required for auto-paste but was not found in PATH")
 
+    if PASTE_SETTLE_MS:
+        time.sleep(PASTE_SETTLE_MS / 1000)
+
     previous = _read_clipboard()
     try:
         run(["wl-copy"], input=str(data).encode("utf-8"), check=True)
-        # Let the compositor announce the new selection before pasting.
-        time.sleep(0.05)
         run(["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"], check=False)
         # Give the client time to fetch the clipboard before restoring it.
         time.sleep(PASTE_DELAY_MS / 1000)
