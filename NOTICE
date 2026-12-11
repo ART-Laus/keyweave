@@ -15,6 +15,8 @@ handling and configuration model. Changes made for this derivative:
   * the project, executable and notification titles are renamed to KeyWeave;
   * optional environment-variable overrides were added for declarative
     configuration (the upstream defaults remain the defaults);
+  * an opt-in auto-paste mode was added; it is disabled by default so the
+    upstream copy-to-clipboard behaviour is unchanged;
   * a Nix flake, a package and a Home Manager module were added;
   * the README, banner and Nix integration are new.
 

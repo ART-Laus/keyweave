@@ -32,6 +32,8 @@ Wayland and works with any compositor that can run a command on a keybinding
 - Reads the Wayland **PRIMARY** selection and, for case/layout conversions,
   writes both **CLIPBOARD** and **PRIMARY**, exactly like the upstream tool.
   Timestamps go to **CLIPBOARD** only (also upstream behaviour).
+- Optional auto-paste (`--paste`): sends `Ctrl+V` to the focused window and
+  restores the previous clipboard, so the converted text does not stay there.
 - Declarative Nix flake, package and Home Manager module (optional).
 - Zero background services: every shortcut runs one short-lived process.
 
@@ -41,6 +43,7 @@ Wayland and works with any compositor that can run a command on a keybinding
 - [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard) (`wl-paste`,
   `wl-copy`).
 - `libnotify` (`notify-send`) for notifications.
+- [`wtype`](https://github.com/atx/wtype) for optional auto-paste.
 - Python 3.8 or newer.
 
 ## Installation
@@ -65,7 +68,8 @@ git clone https://github.com/ART-Laus/keyweave.git
 install -Dm755 keyweave/keyweave.py ~/.local/bin/keyweave
 ```
 
-Make sure `wl-clipboard` and `libnotify` are installed and available in `PATH`.
+Make sure `wl-clipboard`, `libnotify` (or another `notify-send`) and, for
+auto-paste, `wtype` are installed and available in `PATH`.
 
 ## Hotkeys
 
@@ -85,6 +89,9 @@ The Home Manager module installs these five bindings when Hyprland integration
 is enabled. Bindings use evdev keycodes (`code:30`, `code:46`, …), so they refer
 to the same physical keys under every active layout (`us`, `ru`, …).
 
+With `programs.keyweave.paste = true`, the bindings also insert the result into
+the focused window and restore the previous clipboard.
+
 ### Hyprland (manual)
 
 ```ini
@@ -102,7 +109,7 @@ else, and existing Super bindings and Vim-style window navigation are untouched.
 
 ```text
 $ keyweave -h
-usage: keyweave [-h] [-v] [-t [FORMAT]] [-u] [-l] [-s]
+usage: keyweave [-h] [-v] [-t [FORMAT]] [-u] [-l] [-s] [--paste | --no-paste]
 
 KeyWeave - Wayland keyboard layout switcher
 
@@ -114,11 +121,17 @@ options:
   -u, --uppercase       Convert text to UPPERCASE
   -l, --lowercase       Convert text to lowercase
   -s, --swapcase        Convert text to sWAPCASE
+  --paste               Paste the result into the focused window and restore
+                        the previous clipboard.
+  --no-paste            Only copy the result to the clipboard (overrides
+                        KEYWEAVE_PASTE).
 ```
 
-Typical flow: select text with the mouse or `Shift` + arrows, press the
-shortcut, then paste the converted result. KeyWeave writes the result to both
-CLIPBOARD and PRIMARY; it does not synthesize a paste.
+Typical flow: select text with the mouse or `Shift` + arrows and press the
+shortcut. By default the result is copied to CLIPBOARD (and PRIMARY for
+case/layout conversions), matching upstream WKLS. With `--paste` or
+`KEYWEAVE_PASTE=1`, KeyWeave additionally sends `Ctrl+V` and then restores the
+clipboard that was there before.
 
 ## Configuration
 
@@ -132,6 +145,8 @@ override; when a variable is unset, the upstream default is used unchanged.
 | `KEYWEAVE_TIMESTAMP_FORMAT` | `%Y-%m-%d, %H:%M:%S` | Default `strftime` format for `--timestamp` |
 | `KEYWEAVE_LAYOUTS` | EN / UA / RU | JSON array of layout strings, all of equal length |
 | `KEYWEAVE_TRANSITIONS` | `{"0":1,"1":0,"2":1}` | JSON object mapping a layout index to its target index |
+| `KEYWEAVE_PASTE` | `0` | Auto-paste the result and restore the previous clipboard |
+| `KEYWEAVE_PASTE_DELAY_MS` | `400` | Wait before restoring the clipboard |
 
 ### Layouts and transitions
 
@@ -164,6 +179,7 @@ untouched.
 
   programs.keyweave = {
     enable = true;
+    paste = true; # insert the result and restore the previous clipboard
     settings.transitions = { "0" = 2; "2" = 0; }; # EN <-> RU
     # hyprland.enable = false; # install the CLI without the five bindings
   };
@@ -176,6 +192,8 @@ Module options:
 |---|---|---|
 | `programs.keyweave.enable` | `false` | Install the CLI and (optionally) the bindings |
 | `programs.keyweave.package` | flake package | Package to install |
+| `programs.keyweave.paste` | `false` | Auto-paste and restore the previous clipboard |
+| `programs.keyweave.pasteDelayMs` | `null` (`400`) | Clipboard restore delay in milliseconds |
 | `programs.keyweave.settings.showNotify` | `null` (upstream `true`) | Override `SHOW_NOTIFY` |
 | `programs.keyweave.settings.timestampFormat` | `null` (upstream format) | Override `TIMESTAMP_FORMAT` |
 | `programs.keyweave.settings.layouts` | `null` (upstream layouts) | Override `LAYOUTS` |
@@ -192,10 +210,13 @@ state.
 
 1. Read the current PRIMARY selection with `wl-paste -p -n`.
 2. Apply the requested transformation (layout switch, case or timestamp).
-3. Write the result to CLIPBOARD with `wl-copy`; case/layout conversions also
-   update PRIMARY with `wl-copy -p`, while timestamps only update CLIPBOARD
-   (matching upstream WKLS).
-4. Show a short notification with the preview.
+3. Copy mode (default): write the result to CLIPBOARD with `wl-copy`;
+   case/layout conversions also update PRIMARY with `wl-copy -p`, while
+   timestamps only update CLIPBOARD (matching upstream WKLS).
+4. Paste mode (`--paste` / `KEYWEAVE_PASTE=1`): save the current CLIPBOARD,
+   write the result there, send `Ctrl+V` with `wtype`, wait briefly, then
+   restore the saved CLIPBOARD.
+5. Show a short notification with the preview.
 
 ## Development
 
@@ -212,8 +233,14 @@ No third-party Python packages are required.
 
 - **Wayland only.** The script relies on `wl-clipboard`; X11 sessions need a
   different clipboard backend.
-- **Selection, not paste.** The text is placed on the clipboard for you to
-  paste. This matches upstream WKLS behaviour.
+- **Copy by default.** Without `--paste`, the text is placed on the clipboard
+  for you to paste. This matches upstream WKLS behaviour.
+- **Auto-paste uses `Ctrl+V`.** Applications that use a different paste
+  shortcut (many terminal emulators use `Ctrl+Shift+V`) may not insert the
+  text; they still receive the copied result.
+- **Clipboard restoration is text-only.** The previous CLIPBOARD is saved as
+  text. If it held a non-text payload (for example an image), it is cleared
+  instead of restored.
 - **`Ctrl+A` quirk.** Some applications (notably the Firefox address bar)
   deliberately do not update PRIMARY when you select all with `Ctrl+A`. Select
   the text with the mouse or `Shift` + arrows instead.

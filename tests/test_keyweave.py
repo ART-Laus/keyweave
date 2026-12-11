@@ -2,6 +2,7 @@
 
 import importlib.util
 import pathlib
+import types
 import unittest
 from unittest import mock
 
@@ -62,6 +63,14 @@ class EnvOverrideTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"KEYWEAVE_TEST_JSON": "{"}):
             self.assertEqual(keyweave._env_json("KEYWEAVE_TEST_JSON", [1, 2]), [1, 2])
 
+    def test_int_override(self):
+        with mock.patch.dict("os.environ", {"KEYWEAVE_TEST_INT": "250"}):
+            self.assertEqual(keyweave._env_int("KEYWEAVE_TEST_INT", 1), 250)
+        with mock.patch.dict("os.environ", {"KEYWEAVE_TEST_INT": "bad"}):
+            self.assertEqual(keyweave._env_int("KEYWEAVE_TEST_INT", 1), 1)
+        with mock.patch.dict("os.environ", {"KEYWEAVE_TEST_INT": "-5"}):
+            self.assertEqual(keyweave._env_int("KEYWEAVE_TEST_INT", 1), 0)
+
     def test_invalid_layouts_are_replaced_after_import(self):
         # The module validates LAYOUTS at import time; emulate that check.
         invalid = ["abc", "defg"]
@@ -72,6 +81,70 @@ class EnvOverrideTest(unittest.TestCase):
             and len({len(layout) for layout in invalid}) == 1
         )
         self.assertFalse(ok)
+
+
+class AutoPasteTest(unittest.TestCase):
+    def _run_with(self, previous):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((list(cmd), kwargs.get("input")))
+            if cmd[:2] == ["wl-paste", "-n"]:
+                return types.SimpleNamespace(
+                    returncode=0 if previous is not None else 1,
+                    stdout=previous or "",
+                    stderr="",
+                )
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with mock.patch.object(keyweave.shutil, "which", return_value="/bin/wtype"), \
+             mock.patch.object(keyweave.time, "sleep", return_value=None), \
+             mock.patch.object(keyweave, "run", side_effect=fake_run):
+            keyweave.paste_into_focused("NEW")
+        return calls
+
+    def test_paste_then_restore_previous_clipboard(self):
+        calls = self._run_with("OLD")
+        self.assertEqual(calls[0], (["wl-paste", "-n"], None))
+        self.assertEqual(calls[1], (["wl-copy"], b"NEW"))
+        self.assertEqual(
+            calls[2],
+            (["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"], None),
+        )
+        self.assertEqual(calls[3], (["wl-copy"], b"OLD"))
+
+    def test_paste_clears_clipboard_when_there_was_none(self):
+        calls = self._run_with(None)
+        self.assertEqual(calls[-1], (["wl-copy", "--clear"], None))
+
+    def test_missing_wtype_is_an_error(self):
+        with mock.patch.object(keyweave.shutil, "which", return_value=None), \
+             mock.patch.object(keyweave, "run") as run:
+            with self.assertRaises(RuntimeError):
+                keyweave.paste_into_focused("NEW")
+        run.assert_not_called()
+
+
+class CliTest(unittest.TestCase):
+    def _parse(self, argv):
+        with mock.patch.object(keyweave.sys, "argv", ["keyweave", *argv]):
+            return keyweave.parse_args()
+
+    def test_paste_defaults_to_environment(self):
+        self.assertIsNone(self._parse(["-u"]).paste)
+
+    def test_paste_flag(self):
+        args = self._parse(["--paste", "-u"])
+        self.assertTrue(args.paste)
+        self.assertTrue(args.uppercase)
+
+    def test_no_paste_flag(self):
+        self.assertFalse(self._parse(["--no-paste"]).paste)
+
+    def test_timestamp_accepts_paste_flag(self):
+        args = self._parse(["--timestamp", "--paste"])
+        self.assertEqual(args.timestamp, keyweave.TIMESTAMP_FORMAT)
+        self.assertTrue(args.paste)
 
 
 if __name__ == "__main__":

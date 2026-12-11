@@ -11,7 +11,9 @@ and clipboard behaviour are preserved; see NOTICE and LICENSE.
 
 import json
 import os
+import shutil
 import sys
+import time
 import argparse
 from subprocess import run
 from datetime import datetime
@@ -22,7 +24,7 @@ from datetime import datetime
 # through environment variables (used by the Nix/Home Manager module) without
 # changing the behaviour of the script when no variable is set.
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def _env_str(name: str, default: str) -> str:
@@ -37,6 +39,18 @@ def _env_bool(name: str, default: bool) -> bool:
     if value is None or value.strip() == "":
         return default
     return value.strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _env_int(name: str, default: int) -> int:
+    """Parse a non-negative integer environment override."""
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return default
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(0, parsed)
 
 
 def _env_json(name: str, default, transform=None):
@@ -61,6 +75,15 @@ def _int_keyed(data) -> dict:
 
 
 SHOW_NOTIFY = _env_bool("KEYWEAVE_SHOW_NOTIFY", True)
+
+# Auto-paste is an opt-in extension: the result is copied to CLIPBOARD, the
+# focused window receives Ctrl+V, and the previous CLIPBOARD content is
+# restored afterwards. When disabled, the upstream WKLS behaviour is used.
+PASTE = _env_bool("KEYWEAVE_PASTE", False)
+
+# Time given to the focused application to fetch the clipboard before the
+# previous clipboard content is restored.
+PASTE_DELAY_MS = _env_int("KEYWEAVE_PASTE_DELAY_MS", 400)
 
 # Time formatting guide: https://devhints.io/strftime
 TIMESTAMP_FORMAT = _env_str("KEYWEAVE_TIMESTAMP_FORMAT", "%Y-%m-%d, %H:%M:%S")
@@ -125,6 +148,49 @@ def paste(data: str, primary: bool = False) -> None:
         run(['wl-copy', '-p'], input=str(data).encode('utf-8'), check=False)
 
 
+def _read_clipboard() -> str | None:
+    """Return the current CLIPBOARD text, or None when it is empty/non-text."""
+    result = run(
+        ["wl-paste", "-n"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+    return result.stdout if result.returncode == 0 else None
+
+
+def _restore_clipboard(previous: str | None) -> None:
+    """Put the previous CLIPBOARD content back, or clear it when there was none."""
+    if previous is None:
+        run(["wl-copy", "--clear"], check=False)
+    else:
+        run(["wl-copy"], input=previous.encode("utf-8"), check=False)
+
+
+def paste_into_focused(data: str) -> None:
+    """Paste data into the focused window, then restore the previous clipboard.
+
+    The text temporarily occupies CLIPBOARD so that the application receives
+    the exact characters, including newlines and punctuation. Ctrl+V is sent
+    through wtype's virtual keyboard. Afterwards the old clipboard content is
+    restored, so the converted text does not stay in the clipboard.
+    """
+    if shutil.which("wtype") is None:
+        raise RuntimeError("wtype is required for auto-paste but was not found in PATH")
+
+    previous = _read_clipboard()
+    try:
+        run(["wl-copy"], input=str(data).encode("utf-8"), check=True)
+        # Let the compositor announce the new selection before pasting.
+        time.sleep(0.05)
+        run(["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"], check=False)
+        # Give the client time to fetch the clipboard before restoring it.
+        time.sleep(PASTE_DELAY_MS / 1000)
+    finally:
+        _restore_clipboard(previous)
+
+
 # ----------------- CORE LOGIC -------------
 
 def switch_layout(text: str) -> str:
@@ -167,7 +233,7 @@ def switch_layout(text: str) -> str:
 
     return "".join(result)
 
-def transform_text(transform_method: str) -> None:
+def transform_text(transform_method: str, use_paste: bool = False) -> None:
     """Applies case transformation (upper/lower/swapcase) to selection."""
     try:
         selected = get_selected()
@@ -178,8 +244,11 @@ def transform_text(transform_method: str) -> None:
         converted = getattr(selected, transform_method)()
 
         if converted != selected:
-            paste(converted, False) # Copy to standard
-            paste(converted, True)  # Overwrite primary
+            if use_paste:
+                paste_into_focused(converted)
+            else:
+                paste(converted, False) # Copy to standard
+                paste(converted, True)  # Overwrite primary
 
             preview = converted if len(converted) <= 30 else converted[:27] + "..."
             notify(f"KeyWeave: {transform_method}", preview)
@@ -189,23 +258,28 @@ def transform_text(transform_method: str) -> None:
 
 def main(args) -> None:
     """Executes logic based on parsed arguments."""
+    use_paste = PASTE if args.paste is None else args.paste
+
     if args.timestamp:
         try:
             timestamp = datetime.now().strftime(args.timestamp)
-            paste(timestamp, False)
+            if use_paste:
+                paste_into_focused(timestamp)
+            else:
+                paste(timestamp, False)
             notify("KeyWeave: Timestamp", f"Added: {timestamp}")
         except Exception as e:
             notify("KeyWeave: Time Format Error", str(e))
         return
 
     if args.uppercase: 
-        transform_text("upper")
+        transform_text("upper", use_paste)
         return
     if args.lowercase: 
-        transform_text("lower")
+        transform_text("lower", use_paste)
         return
     if args.swapcase:
-        transform_text("swapcase")
+        transform_text("swapcase", use_paste)
         return
 
     try:
@@ -217,8 +291,11 @@ def main(args) -> None:
         converted = switch_layout(selected)
 
         if converted != selected:
-            paste(converted, False)
-            paste(converted, True)
+            if use_paste:
+                paste_into_focused(converted)
+            else:
+                paste(converted, False)
+                paste(converted, True)
 
             preview = converted if len(converted) <= 30 else converted[:27] + "..."
             notify("KeyWeave: Converted", preview)
@@ -249,6 +326,22 @@ def parse_args():
     parser.add_argument("-u", "--uppercase", action="store_true", help="Convert text to UPPERCASE")
     parser.add_argument("-l", "--lowercase", action="store_true", help="Convert text to lowercase")
     parser.add_argument("-s", "--swapcase", action="store_true", help="Convert text to sWAPCASE")
+
+    paste_group = parser.add_mutually_exclusive_group()
+    paste_group.add_argument(
+        "--paste",
+        dest="paste",
+        action="store_true",
+        default=None,
+        help="Paste the result into the focused window and restore the previous clipboard.",
+    )
+    paste_group.add_argument(
+        "--no-paste",
+        dest="paste",
+        action="store_false",
+        default=None,
+        help="Only copy the result to the clipboard (overrides KEYWEAVE_PASTE).",
+    )
 
     return parser.parse_args()
 

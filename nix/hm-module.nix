@@ -21,6 +21,9 @@ let
       "export KEYWEAVE_LAYOUTS=${lib.escapeShellArg (builtins.toJSON settings.layouts)}")
     (lib.optionalString (settings.transitions != null)
       "export KEYWEAVE_TRANSITIONS=${lib.escapeShellArg (builtins.toJSON settings.transitions)}")
+    (lib.optionalString cfg.paste "export KEYWEAVE_PASTE=1")
+    (lib.optionalString (cfg.pasteDelayMs != null)
+      "export KEYWEAVE_PASTE_DELAY_MS=${toString cfg.pasteDelayMs}")
   ];
 
   keyweave = pkgs.writeShellScriptBin "keyweave" ''
@@ -40,6 +43,26 @@ in
       default = pkgs.callPackage ./package.nix { };
       defaultText = lib.literalExpression "keyweave";
       description = "The KeyWeave package to install.";
+    };
+
+    paste = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Paste the result into the focused window and restore the previous
+        clipboard instead of leaving the converted text on the clipboard.
+        Requires a compositor with the virtual-keyboard protocol (Hyprland,
+        Sway, …) and the `wtype` tool, which the package provides.
+      '';
+    };
+
+    pasteDelayMs = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = null;
+      description = ''
+        How long to wait (in milliseconds) for the focused application to read
+        the clipboard before it is restored. null keeps the default (400 ms).
+      '';
     };
 
     settings = {
